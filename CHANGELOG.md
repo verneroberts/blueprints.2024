@@ -2,7 +2,7 @@
 
 All notable changes to the Blueprints mod will be documented in this file.
 
-## [26.4.12] - Unreleased
+## [26.4.12] - 2026-12-20
 
 ### Changed
 - Upgraded to Minecraft 26.4.1
