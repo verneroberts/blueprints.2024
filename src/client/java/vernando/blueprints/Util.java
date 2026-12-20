@@ -19,7 +19,8 @@ import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageInputStream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 public class Util {
@@ -147,7 +148,7 @@ public class Util {
 		}
 	}
 
-	public static DynamicTexture registerTexture(String texturePath, Identifier textureId) {
+	public static TextureResources registerTexture(String texturePath, Identifier textureId) {
 		try {
 			Main.LOGGER.info("Loading image: {} as {}", texturePath, textureId);
 
@@ -156,8 +157,9 @@ public class Util {
 				Main.LOGGER.error("Failed to load image: {}", texturePath);
 				return null;
 			}
-			DynamicTexture texture = new DynamicTexture(() -> texturePath, image);
-			Minecraft.getInstance().getTextureManager().register(textureId, texture);
+			TextureResources texture = TextureResources.from2dImage(() -> texturePath, image);
+			image.close();
+			Minecraft.getInstance().getTextureManager().registerProvider(textureId, new ExternalTextureProvider(texture));
 			return texture;
 		} catch (Exception e) {
 			Main.LOGGER.error("Failed to load image: {}", texturePath, e);

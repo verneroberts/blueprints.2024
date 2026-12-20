@@ -6,9 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.lwjgl.sdl.SDLMouse;
 
 @Environment(EnvType.CLIENT)
@@ -147,9 +146,12 @@ public class BlueprintCalibrationScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+
         // Draw background
-        extractBackground(context, mouseX, mouseY, delta);
+        extractBackground(context);
 
         // Handle mouse input
         handleMouseInput(mouseX, mouseY);
@@ -178,7 +180,7 @@ public class BlueprintCalibrationScreen extends Screen {
 
         // Draw the blueprint image
         if (blueprint.textureId != null) {
-            context.blit(RenderPipelines.GUI_TEXTURED, blueprint.textureId,
+            context.blit(GuiPipeline.TEXTURED, blueprint.textureId,
                 imageX, imageY, 0, 0, scaledWidth, scaledHeight, scaledWidth, scaledHeight);
         }
 
@@ -239,7 +241,7 @@ public class BlueprintCalibrationScreen extends Screen {
             }
         }
 
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 
     private void handleMouseInput(int mouseX, int mouseY) {
@@ -460,7 +462,7 @@ public class BlueprintCalibrationScreen extends Screen {
         if (mouseY < height - 60) {
             float oldZoom = zoom;
             zoom += (float)verticalAmount * ZOOM_SPEED;
-            zoom = Mth.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+            zoom = Math.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
 
             // Adjust pan to zoom towards mouse position
             float zoomFactor = zoom / oldZoom;

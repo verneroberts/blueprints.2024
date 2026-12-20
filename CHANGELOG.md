@@ -2,6 +2,13 @@
 
 All notable changes to the Blueprints mod will be documented in this file.
 
+## [26.4.12] - 2026-12-20
+
+### Changed
+- Upgraded to Minecraft 26.4.1
+- Updated Fabric Loader to 0.20.1, Fabric API to 0.170.0+26.4.1, Loom to 1.20 and Gradle to 9.9.4
+- Ported to the 26.4 texture provider and dynamic render pipeline APIs; the blueprint world pipelines are now built directly instead of through a mixin
+
 ## [26.3.12] - 2026-10-11
 
 ### Changed
