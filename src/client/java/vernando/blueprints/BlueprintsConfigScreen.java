@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -186,8 +186,10 @@ public class BlueprintsConfigScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    super.extractRenderState(context, mouseX, mouseY, delta);
+  public void extractRenderState(GuiGraphicsExtractor context) {
+    super.extractRenderState(context);
+    int mouseX = context.mouseX();
+    int mouseY = context.mouseY();
 
     try {
 
@@ -216,7 +218,7 @@ public class BlueprintsConfigScreen extends Screen {
       }
 
       context.text(font, "Path: " + Util.getPerWorldDimensionConfigPath() + " (drop images here to import)", 10, 35, 0xffffff);
-      context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(Main.MOD_ID, "icon.png"), width - 45, 10, 0.0f, 0.0f, 30, 30, 30, 30);
+      context.blit(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath(Main.MOD_ID, "icon.png"), width - 45, 10, 0.0f, 0.0f, 30, 30, 30, 30);
 
       // render page number between buttons at the bottom
       if (rowsPerPage > 0 && imagesPerRow > 0) {

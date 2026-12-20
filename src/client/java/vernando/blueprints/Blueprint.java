@@ -13,10 +13,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -28,14 +30,14 @@ import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import com.google.gson.Gson;
 
@@ -63,7 +65,7 @@ public class Blueprint {
 		boolean flipVertical;
 	}
 
-	private DynamicTexture texture;
+	private TextureResources texture;
 	public Identifier textureId;
 
 	private final String texturePath;
@@ -79,7 +81,7 @@ public class Blueprint {
 	private boolean isAnimated;
 	private int currentFrame;
 	private long lastFrameTime;
-	private final List<DynamicTexture> frameTextures;
+	private final List<TextureResources> frameTextures;
 	private final List<Identifier> frameTextureIds;
 
 	// World-space direct render resources (for depth-tested rendering)
@@ -111,7 +113,7 @@ public class Blueprint {
 		textureId = Identifier.fromNamespaceAndPath(Main.MOD_ID, id);
 		texture = Util.registerTexture(texturePath, textureId);
 		if (texture != null) {
-			aspectRatio = (float) texture.getPixels().getWidth() / (float) texture.getPixels().getHeight();
+			aspectRatio = (float) getTextureWidth() / (float) getTextureHeight();
 		}
 		isAnimated = false;
 	}
@@ -130,10 +132,11 @@ public class Blueprint {
 		int[] index = { 0 };
 		gifAnimation.frames.forEach(frame -> {
 			Identifier frameId = Identifier.fromNamespaceAndPath(Main.MOD_ID, id + "_frame_" + index[0]);
-			DynamicTexture frameTexture = new DynamicTexture(
-					() -> texturePath + " frame " + index[0], frame.image);
+			String frameName = texturePath + " frame " + index[0];
+			TextureResources frameTexture = TextureResources.from2dImage(() -> frameName, frame.image);
+			frame.image.close();
 
-			client.getTextureManager().register(frameId, frameTexture);
+			client.getTextureManager().registerProvider(frameId, new ExternalTextureProvider(frameTexture));
 			frameTextures.add(frameTexture);
 			frameTextureIds.add(frameId);
 			index[0]++;
@@ -143,7 +146,7 @@ public class Blueprint {
 		if (!frameTextures.isEmpty()) {
 			texture = frameTextures.get(0);
 			textureId = frameTextureIds.get(0);
-			aspectRatio = (float) texture.getPixels().getWidth() / (float) texture.getPixels().getHeight();
+			aspectRatio = (float) getTextureWidth() / (float) getTextureHeight();
 		}
 
 		Main.LOGGER.info("Loaded animated GIF with {} frames: {}", gifAnimation.frames.size(), texturePath);
@@ -213,7 +216,7 @@ public class Blueprint {
 	 * Uses a direct GPU render pass so that DynamicTransforms UBO is correctly bound.
 	 */
 	public void renderWorld(Camera camera, boolean renderThroughBlocks) {
-		if (texture == null || !config.visibility || BlueprintPipelines.BLUEPRINT_WORLD == null || BlueprintPipelines.BLUEPRINT_ALL == null) {
+		if (texture == null || !config.visibility) {
 			return;
 		}
 
@@ -286,21 +289,22 @@ public class Blueprint {
 			.writeTransform(modelViewMatrix, new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), new Matrix4f());
 
 		// Get GPU texture view and sampler from the registered texture.
-		AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(textureId);
+		TextureHandle tex = Minecraft.getInstance().getTextureManager().getTexture(textureId);
 
 		// Execute render pass against the main framebuffer (world depth buffer is attached here).
 		Minecraft client = Minecraft.getInstance();
 		try (RenderPass rp = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(
 					() -> "blueprint_world_render",
+					RenderPassLayouts.COLOR_DEPTH,
 					client.gameRenderer.mainRenderTarget().getColorTextureView(),
 					Optional.empty(),
 					client.gameRenderer.mainRenderTarget().getDepthTextureView(),
 					OptionalDouble.empty())) {
-			rp.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+			rp.setPipeline(RenderSystem.getCompiledPipeline(pipeline, RenderPassLayouts.COLOR_DEPTH.subpass(0)));
 			RenderSystem.bindDefaultUniforms(rp);
 			rp.setUniform("DynamicTransforms", dynamicTransforms);
-			rp.setUniform("Sampler0", tex.getTextureView(), tex.getSampler());
+			rp.setUniform("Sampler0", tex.textureView(), tex.sampler());
 			rp.setVertexBuffer(0, gpuBuf.slice());
 			rp.setIndexBuffer(indices, indexType);
 			rp.drawIndexed(drawParams.indexCount(), 1, 0, 0, 0);
@@ -349,7 +353,7 @@ public class Blueprint {
 		}
 
 		if (includeFrame) {
-			drawContext.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(Main.MOD_ID, "item_frame.png"), x, y,
+			drawContext.blit(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath(Main.MOD_ID, "item_frame.png"), x, y,
 					0.0f, 0.0f, width, height, width, height);
 		}
 
@@ -359,7 +363,7 @@ public class Blueprint {
 		width *= (10 / 14f);
 		height *= (8 / 12f);
 
-		drawContext.blit(RenderPipelines.GUI_TEXTURED, textureId, x, y, 0.0f, 0.0f, width, height, width,
+		drawContext.blit(GuiPipeline.TEXTURED, textureId, x, y, 0.0f, 0.0f, width, height, width,
 				height);
 	}
 
@@ -527,9 +531,8 @@ public class Blueprint {
 
 	/**
 	 * Get the texture object for this blueprint
-	 * @return The NativeImageBackedTexture
 	 */
-	public DynamicTexture getTexture() {
+	public TextureResources getTexture() {
 		return texture;
 	}
 
@@ -538,7 +541,7 @@ public class Blueprint {
 	 * @return The width in pixels
 	 */
 	public int getTextureWidth() {
-		return texture != null ? texture.getPixels().getWidth() : 0;
+		return texture != null ? texture.texture().getWidth(0) : 0;
 	}
 
 	/**
@@ -546,6 +549,6 @@ public class Blueprint {
 	 * @return The height in pixels
 	 */
 	public int getTextureHeight() {
-		return texture != null ? texture.getPixels().getHeight() : 0;
+		return texture != null ? texture.texture().getHeight(0) : 0;
 	}
 }

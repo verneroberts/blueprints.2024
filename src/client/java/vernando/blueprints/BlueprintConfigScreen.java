@@ -4,7 +4,6 @@ import java.util.ArrayList;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -189,11 +188,6 @@ public class BlueprintConfigScreen extends Screen {
 								rowHeight)
 						.build());
 	}	
-		@Override
-	public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-	    super.extractRenderState(context, mouseX, mouseY, delta);
-	}
-
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		for (NumberFieldWidget input : inputBoxes) {
